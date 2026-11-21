@@ -14,6 +14,7 @@ An interactive guitar and music theory workbench that runs in the browser. Its v
 - Scale, Chord, Triads and Find-a-note modes.
 - 13 scales (all seven modes, harmonic and melodic minor, pentatonics, minor and major blues) and 19 chord types up to ninths.
 - Patterns: CAGED boxes, or seven three-notes-per-string positions for any seven-note scale (in any tuning).
+- Connector scales: the Connect pattern runs the scale across two or three neighboring CAGED positions. You play the low strings in the lower position, shift up on one string (you choose which for two positions) and finish in the next. Arrows mark the shifts; it plays with the metronome and shows in the tab view.
 - Scales as tab: switch View to Tab to see each position written out up and back down, with pick directions. It follows the Pattern setting (one CAGED box or 3-per-string position, or all of them); 3-per-string positions are written as triplets. Keys with open strings in the scale (G, C, D, A, E, F…) also get an Open position line using the open strings; the CAGED shapes stay fully fretted in tab so they move to any key. Each line plays on its own or with the metronome, lighting the notes as they sound.
 - Voicing library: every playable root-position grip for the chosen chord and tuning, drawn as chord diagrams. Select one to light it up on the neck and hear it.
 - Labels as intervals or note names. Every dot is colored by interval function, using the same colors in every view.

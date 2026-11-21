@@ -4,7 +4,7 @@ import {
   capoOptions, translateCapo, keyLabel, seeded, noteFindQuestion, fretIntervalQuestion, earIntervalQuestion,
   cagedChordShapes, CAGED_CHORDS, CAGED_CHORD_IDS, movableShape,
   chordQuizQuestion, fretPc, BASIC_INTERVALS, parseTuning,
-  MANDOLIN, BASS4, BASS5, openPosition, scaleNotes, cagedShapes, cagedBoxTest, MODES, parentMajor, openGrips, closedGrips, mandolinPositions, arpeggioBox, bassLine, harmonize, mod,
+  MANDOLIN, BASS4, BASS5, openPosition, scaleNotes, connectorRun, cagedShapes, cagedBoxTest, MODES, parentMajor, openGrips, closedGrips, mandolinPositions, arpeggioBox, bassLine, harmonize, mod,
 } from '../src/theory';
 import { renderString, midiToHz } from '../src/audio';
 
@@ -381,5 +381,39 @@ describe('open position', () => {
   it('keys with few open strings have no open position', () => {
     expect(frets('Bb', 'ionian')).toBeNull();
     expect(frets('Eb', 'ionian')).toBeNull();
+  });
+});
+
+describe('connector scales', () => {
+  const tn = TUNINGS[0];
+  const movable = (b: ReturnType<typeof cagedShapes>[number]) => ({ ...b, open: undefined, window: [b.minFret, b.maxFret] as [number, number] });
+  it('every connector holds each scale pitch once, climbing string by string', () => {
+    for (const [id, q] of [['major-pentatonic', 'major'], ['minor-pentatonic', 'minor'], ['ionian', 'major'], ['aeolian', 'minor'], ['blues', 'minor']] as const) {
+      for (const k of ['C', 'D', 'E', 'F#', 'G', 'A', 'Bb']) {
+        const root = n(k);
+        const sc = scaleById(id);
+        const pcs = sc.formula.map((i) => (pc(root) + i.semitones) % 12);
+        const boxes = cagedShapes(root, q, 15).map(movable);
+        const test = cagedBoxTest(tn, pc(root), sc.formula, q);
+        for (const [span, shiftSets] of [[2, [[1], [2], [3], [4]]], [3, [[1, 3]]]] as const) {
+          for (let i = 0; i + span <= boxes.length; i++) {
+            for (const shifts of shiftSets) {
+              const run = connectorRun(tn, boxes.slice(i, i + span), [...shifts], pcs, test);
+              const m = run.map((x) => x.midi);
+              expect(new Set(m).size).toBe(m.length);
+              for (let p = m[0]; p <= m[m.length - 1]; p++) if (pcs.includes(p % 12)) expect(m).toContain(p);
+              run.forEach((x, j) => j && expect(x.string).toBeGreaterThanOrEqual(run[j - 1].string));
+              // It really reaches the last position.
+              expect(run[run.length - 1].box).toBe(span - 1);
+            }
+          }
+        }
+      }
+    }
+  });
+  it('G major, E shape to D shape, shifting on the D string', () => {
+    const boxes = cagedShapes(n('G'), 'major', 15).map(movable);
+    const run = connectorRun(tn, boxes.slice(0, 2), [2], scaleNotes(n('G'), scaleById('ionian')).map(pc));
+    expect(run.map((x) => `${x.string}:${x.fret}`).join(' ')).toBe('0:2 0:3 0:5 1:2 1:3 1:5 2:2 2:4 2:5 2:7 3:4 3:5 3:7 4:5 4:7 4:8 5:5 5:7 5:8');
   });
 });

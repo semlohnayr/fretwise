@@ -474,3 +474,69 @@ export function openPosition(tn: Tuning, scalePcs: number[], maxFret = 4): { str
   });
   return [...best.values()].sort((a, b) => a.midi - b.midi);
 }
+
+/* ---------------- Connector scales ---------------- */
+
+export interface ConnectorNote {
+  string: number;
+  fret: number;
+  midi: number;
+  /** Which box of the chain the note belongs to (0 = lowest). */
+  box: number;
+}
+
+/**
+ * A scale run that climbs through neighbouring CAGED boxes, low to high.
+ * Strings below the first shift string are played in box 0; on the shift
+ * string the hand slides from box 0 up into box 1, playing every scale note
+ * on that string between the two; strings above use box 1, and so on for
+ * longer chains. `shifts` must rise and hold one string per box change.
+ * Each pitch appears once and none in the run's span is skipped, because
+ * every box partitions the pitches across strings.
+ */
+export function connectorRun(
+  tn: Tuning,
+  boxes: CagedShape[],
+  shifts: number[],
+  scalePcs: number[],
+  test: (sh: CagedShape, string: number, fret: number) => boolean = inCagedBox,
+): ConnectorNote[] {
+  const pcs = new Set(scalePcs.map((x) => mod(x, 12)));
+  const opens = stringMidis(tn);
+  const out: ConnectorNote[] = [];
+  tn.strings.forEach((_, s) => {
+    const j = Math.min(shifts.filter((k) => k < s).length, boxes.length - 1);
+    const box = boxes[j];
+    const range = (sh: CagedShape) => (sh.strings ? sh.strings[s] : sh.window);
+    if (shifts[j] === s && boxes[j + 1]) {
+      const next = boxes[j + 1];
+      const [a] = range(box);
+      const [, d] = range(next);
+      const top = range(box)[1];
+      for (let f = Math.max(0, a); f <= d; f++) {
+        if (pcs.has(fretPc(tn, s, f))) out.push({ string: s, fret: f, midi: opens[s] + f, box: f <= top ? j : j + 1 });
+      }
+    } else {
+      for (let f = Math.max(0, box.window[0]); f <= box.window[1]; f++) {
+        if (pcs.has(fretPc(tn, s, f)) && test(box, s, f)) out.push({ string: s, fret: f, midi: opens[s] + f, box: j });
+      }
+    }
+  });
+  const seen = new Set<number>();
+  const run = out.sort((a, b) => a.midi - b.midi).filter((x) => !seen.has(x.midi) && seen.add(x.midi));
+  // An altered note (a blues ♭5) can fall just outside both boxes: put it on
+  // the string of the note below it, or the next string up if that is closer.
+  for (let i = 1; i < run.length; i++) {
+    for (let p = run[i - 1].midi + 1; p < run[i].midi; p++) {
+      if (!pcs.has(mod(p, 12))) continue;
+      const below = run[i - 1];
+      const options = [below.string, below.string + 1]
+        .filter((s) => s < opens.length && p - opens[s] >= 0)
+        .map((s) => ({ string: s, fret: p - opens[s], midi: p, box: below.box }));
+      const pick = options.sort((a, b) => Math.abs(a.fret - below.fret) - Math.abs(b.fret - below.fret))[0];
+      if (pick) run.splice(i, 0, pick);
+      break;
+    }
+  }
+  return run;
+}

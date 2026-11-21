@@ -1,7 +1,7 @@
 import { type Note, type BassStyle, n, noteName, SCALES, CHORDS } from './theory';
 
 export type View = 'circle' | 'fretboard' | 'modes' | 'shapes' | 'instruments' | 'melody' | 'capo' | 'practice' | 'sessions';
-export type Pattern = 'none' | 'caged' | '3nps';
+export type Pattern = 'none' | 'caged' | '3nps' | 'connect';
 export type QuizKind = 'note' | 'fret-interval' | 'ear-interval' | 'ear-chord';
 export type MelodyTab = 'warmups' | 'tunes' | 'licks' | 'random' | 'changes';
 export type FretMode = 'scale' | 'chord' | 'caged' | 'triads' | 'notes';
@@ -28,6 +28,10 @@ export interface State {
   npsPosition: number;
   /** Scale mode: show the neck, or each position written out as tab. */
   scaleView: 'neck' | 'tab';
+  /** Connector scales: first box of the chain (in neck order), how many boxes, and the string to shift on (2 boxes). */
+  connectFrom: number;
+  connectSpan: 2 | 3;
+  connectShift: number;
   /** Selected chord voicing, identified by its tab name (e.g. "x32010"). */
   voicing: string | null;
   /* Capo calculator */
@@ -74,6 +78,9 @@ const initial: State = {
   caged: 'all',
   npsPosition: 1,
   scaleView: 'neck',
+  connectFrom: 0,
+  connectSpan: 2,
+  connectShift: 2,
   voicing: null,
   capoTarget: n('A'),
   capoQuality: 'major',

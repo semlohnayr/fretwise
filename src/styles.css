@@ -1225,3 +1225,9 @@ body.metro-open { padding-bottom: calc(var(--dock-h, 260px) + 16px); }
 @media (max-width: 600px) {
   .scale-tab svg.tab { min-width: 0; }
 }
+
+/* ---------- Connector scales ---------- */
+.connect-slide { fill: none; stroke: var(--deg-1); stroke-width: 2.5; stroke-linecap: round; }
+.connect-arrowhead { fill: var(--deg-1); }
+.connect-label { font: 700 10px var(--ui); fill: var(--deg-1); text-anchor: middle; letter-spacing: 0.04em; }
+.fretboard.upright .connect-label { display: none; }

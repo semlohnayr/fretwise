@@ -2,7 +2,7 @@ import {
   type Interval, type Note, type Tuning, type CagedShape, type TriadVoicing, type NpsPosition, type Voicing,
   SCALES, CHORDS, TUNINGS, scaleById, chordById, scaleNotes, chordNotes, chordSymbol,
   noteName, pc, fretPc, isStandard, parseTuning, cagedShapes, cagedChordShapes, inCagedBox, cagedBoxTest, CAGED_CHORDS, CAGED_CHORD_IDS, CAGED_ORDER, triadVoicings, threeNps,
-  chordVoicings, voicingName, stringMidis, autoTab, openPosition,
+  chordVoicings, voicingName, stringMidis, autoTab, openPosition, connectorRun, type ConnectorNote,
   INVERSION_NAMES, intervalLabel, intervalName, tuningLabel, MODES, parentMajor,
 } from '../theory';
 import { getState, setState, type State, type FretMode, type Pattern } from '../state';
@@ -200,6 +200,55 @@ function scaleParentPc(st: State): number | undefined {
   return MODES.some((m) => m.id === st.scaleId) ? pc(parentMajor(st.root, st.scaleId)) : undefined;
 }
 
+/* ---------- Connector scales ---------- */
+
+interface Connector {
+  /** Every CAGED box up the neck, as movable fingerings (no open strings). */
+  boxes: CagedShape[];
+  from: number;
+  span: 2 | 3;
+  chain: CagedShape[];
+  shifts: number[];
+  run: ConnectorNote[];
+}
+
+const SHIFT_STRINGS = [1, 2, 3, 4];
+
+/** The connector run the controls describe, or null when CAGED can't apply. */
+function connector(st: State, tn: Tuning, r: Resolved): Connector | null {
+  if (!isStandard(tn) || !r.cagedQuality) return null;
+  const parent = scaleParentPc(st);
+  const boxes = cagedShapes(st.root, r.cagedQuality, st.frets, parent).map((b) => ({ ...b, open: undefined, window: [b.minFret, b.maxFret] as [number, number] }));
+  const span = st.connectSpan;
+  if (boxes.length < span) return null;
+  const from = Math.max(0, Math.min(st.connectFrom, boxes.length - span));
+  const chain = boxes.slice(from, from + span);
+  const shifts = span === 2 ? [SHIFT_STRINGS.includes(st.connectShift) ? st.connectShift : 2] : [1, 3];
+  const test = cagedBoxTest(tn, pc(st.root), r.intervals, r.cagedQuality, parent);
+  return { boxes, from, span, chain, shifts, run: connectorRun(tn, chain, shifts, r.notes.map(pc), test) };
+}
+
+const chainName = (chain: CagedShape[]) => `${chain.map((b) => b.name).join(' → ')} shape`;
+
+/** An arrow for each shift: on the shift string, from the last note of one position to the first of the next. */
+function drawConnector(g: Geo, run: ConnectorNote[]): SVGElement {
+  const layer = s('g', { class: 'connect-layer' },
+    s('defs', {}, s('marker', { id: 'connect-arrow', viewBox: '0 0 10 10', refX: '8', refY: '5', markerWidth: '5', markerHeight: '5', orient: 'auto-start-reverse' },
+      s('path', { d: 'M0 0 L10 5 L0 10 z', class: 'connect-arrowhead' }))));
+  run.forEach((n, i) => {
+    const prev = run[i - 1];
+    if (!prev || prev.string !== n.string || prev.box === n.box) return;
+    const y = g.y(n.string) - 19;
+    const x1 = g.cx(prev.fret);
+    const x2 = g.cx(n.fret);
+    layer.append(
+      s('path', { d: `M${x1} ${y + 6} Q${(x1 + x2) / 2} ${y - 8} ${x2} ${y + 6}`, class: 'connect-slide', 'marker-end': 'url(#connect-arrow)' }),
+      s('text', { x: (x1 + x2) / 2, y: y - 6, class: 'connect-label' }, 'shift'),
+    );
+  });
+  return layer;
+}
+
 let boxTest: (sh: CagedShape, string: number, fret: number) => boolean = inCagedBox;
 
 function inWindow(sh: CagedShape, string: number, fret: number): boolean {
@@ -288,6 +337,8 @@ function controls(st: State, tn: Tuning, tuningError: string | undefined, r: Res
     { value: 'caged', label: 'CAGED', disabled: !cagedOk, title: cagedTitle },
   ];
   if (st.fretMode === 'scale') patternOpts.push({ value: '3nps', label: '3 per string', disabled: !npsOk, title: npsOk ? undefined : 'Needs a seven-note scale' });
+  if (st.fretMode === 'scale') patternOpts.push({ value: 'connect', label: 'Connect', disabled: !cagedOk, title: cagedOk ? 'Run the scale across neighboring CAGED positions' : cagedTitle });
+  const conn = pattern === 'connect' ? connector(st, tn, r) : null;
   const stringSets = Array.from({ length: Math.max(0, tn.strings.length - 2) }, (_, i) => i);
   const num = (i: number) => tn.strings.length - i; // string numbers, 1 = highest
 
@@ -334,6 +385,18 @@ function controls(st: State, tn: Tuning, tuningError: string | undefined, r: Res
       pattern === 'caged' && st.fretMode !== 'caged'
         ? segmented('Shape', st.caged, (['all', 'C', 'A', 'G', 'E', 'D'] as const).map((v) => ({ value: v, label: v === 'all' ? 'All' : v })), (caged) => setState({ caged }))
         : null,
+      conn
+        ? select('Positions', String(conn.from), conn.boxes.slice(0, conn.boxes.length - conn.span + 1).map((_, i) => {
+            const chain = conn.boxes.slice(i, i + conn.span);
+            return { value: String(i), label: `${chainName(chain)} (frets ${chain[0].minFret}–${chain[chain.length - 1].maxFret})` };
+          }), (v) => setState({ connectFrom: Number(v) }))
+        : null,
+      conn
+        ? segmented('Span', String(conn.span), [{ value: '2', label: '2 positions' }, { value: '3', label: '3 positions' }], (v) => setState({ connectSpan: Number(v) as 2 | 3 }))
+        : null,
+      conn && conn.span === 2
+        ? segmented('Shift on', String(conn.shifts[0]), SHIFT_STRINGS.map((i) => ({ value: String(i), label: `${noteName(tn.strings[i])} string` })), (v) => setState({ connectShift: Number(v) }))
+        : null,
       pattern === '3nps'
         ? segmented('Position', String(st.npsPosition), [1, 2, 3, 4, 5, 6, 7].map((p) => ({ value: String(p), label: String(p) })), (v) => setState({ npsPosition: Number(v) }))
         : null,
@@ -368,8 +431,16 @@ function controls(st: State, tn: Tuning, tuningError: string | undefined, r: Res
 
 /* ---------- Info panel ---------- */
 
-function info(st: State, r: Resolved, voicings: TriadVoicing[], cagedActive: boolean, shapes: CagedShape[], nps: NpsPosition | undefined, play: HTMLElement | null): HTMLElement {
+function info(st: State, r: Resolved, voicings: TriadVoicing[], cagedActive: boolean, shapes: CagedShape[], nps: NpsPosition | undefined, play: HTMLElement | null, conn: Connector | null = null): HTMLElement {
   const explain: HTMLElement[] = [];
+  if (conn) {
+    const shiftNames = conn.shifts.map((i) => `${noteName(getTuning(st).tuning.strings[i])} string`).join(' and then the ');
+    explain.push(
+      h('p', {}, `A connector scale links neighboring CAGED positions into one run, so you travel up the neck instead of staying in a box. This one starts in the ${conn.chain[0].name} shape, slides up on the ${shiftNames}, and finishes in the ${conn.chain[conn.chain.length - 1].name} shape. The line on the neck shows the order.`),
+      h('p', {}, 'Practice the shift on its own first: play the two notes either side of it slowly, sliding with the same finger, until the move is smooth. Then play the whole run up and down with the metronome. Try each shift string: shifting low gives a long run in the upper position, shifting high keeps you in the lower one.'),
+      h('p', {}, 'Learn each pair of neighbors and the five positions join into a single map of the neck, which is what lets long solos and fiddle-tune variations move freely between positions.'),
+    );
+  }
   if (st.fretMode === 'triads') {
     explain.push(
       h('p', {}, 'A triad on three adjacent strings can start on any of its three notes. With the root on the lowest string it is in root position; with the 3rd on the bottom it is in 1st inversion; with the 5th on the bottom, 2nd inversion. Climb the neck and the three shapes repeat in that cycle.'),
@@ -391,7 +462,7 @@ function info(st: State, r: Resolved, voicings: TriadVoicing[], cagedActive: boo
       h('p', {}, 'The even three-note groups make these patterns ideal for alternate picking and speed work: every string gets the same down-up-down (or up-down-up) motion.'),
     );
   }
-  const topic = st.fretMode === 'triads' ? 'triad inversions' : cagedActive ? 'CAGED' : nps ? 'three notes per string' : '';
+  const topic = st.fretMode === 'triads' ? 'triad inversions' : conn ? 'connector scales' : cagedActive ? 'CAGED' : nps ? 'three notes per string' : '';
   const counts = [0, 1, 2].map((inv) => voicings.filter((v) => v.inversion === inv).length);
 
   return h(
@@ -439,6 +510,8 @@ export function renderFretboard(root: HTMLElement, st: State = getState()): void
   boxTest = cagedActive && !isChordView(st) && r.cagedQuality
     ? cagedBoxTest(tn, pc(st.root), r.intervals, r.cagedQuality, scaleParentPc(st))
     : inCagedBox;
+  const conn = pattern === 'connect' ? connector(st, tn, r) : null;
+  const connSet = new Set(conn?.run.map((n) => `${n.string}:${n.fret}`) ?? []);
   const npsAll = pattern === '3nps' ? threeNps(tn, pc(st.root), r.intervals.map((i) => i.semitones), st.frets) : [];
   const nps = npsAll.find((p) => p.number === st.npsPosition);
   const npsSet = new Set<string>();
@@ -452,6 +525,7 @@ export function renderFretboard(root: HTMLElement, st: State = getState()): void
   svg.append(drawBoard(g, tn, st.frets));
   if (cagedActive) svg.append(drawCaged(g, shapes, st.caged));
   if (nps) svg.append(drawNps(g, nps));
+  if (conn) svg.append(drawCaged(g, conn.chain, 'all'), drawConnector(g, conn.run));
 
   let voicings: TriadVoicing[] = [];
   if (st.fretMode === 'triads') {
@@ -475,6 +549,7 @@ export function renderFretboard(root: HTMLElement, st: State = getState()): void
         else {
           if (focusShapes.length) extra = focusShapes.some((sh) => inWindow(sh, str, f)) ? '' : 'faded';
           if (nps) extra = npsSet.has(key) ? '' : 'faded';
+          if (conn) extra = connSet.has(key) ? '' : 'faded';
           if (grip.has(key)) extra += ' grip';
         }
         dots.append(dot(g, str, f, m, st, extra, opens[str] + f));
@@ -486,7 +561,10 @@ export function renderFretboard(root: HTMLElement, st: State = getState()): void
   // Play-along notes for the metronome: the highlighted scale position, low to high.
   let guide: GuideNote[] | null = null;
   let guideLabel = '';
-  if (st.fretMode === 'scale' && nps) {
+  if (st.fretMode === 'scale' && conn) {
+    guide = conn.run.map((n) => ({ midi: n.midi, pos: `${n.string}:${n.fret}` }));
+    guideLabel = `${r.title}, ${chainName(conn.chain)}`;
+  } else if (st.fretMode === 'scale' && nps) {
     guide = nps.frets.flatMap((fs, str) => fs.map((f) => ({ midi: opens[str] + f, pos: `${str}:${f}` })));
     guideLabel = `${r.title}, position ${nps.number}`;
   } else if (st.fretMode === 'scale' && focusShapes.length === 1) {
@@ -510,18 +588,20 @@ export function renderFretboard(root: HTMLElement, st: State = getState()): void
 
   // Tab view: each position written out (it sets its own play-along).
   const tabView = st.fretMode === 'scale' && st.scaleView === 'tab';
-  const tabs = tabView ? tabPositions(st, tn, r, opens, pattern, shapes, focusShapes, npsAll, nps) : null;
+  const tabs = tabView ? tabPositions(st, tn, r, opens, pattern, shapes, focusShapes, npsAll, nps, conn) : null;
 
   // What the play button plays depends on what is highlighted.
   const semis = r.intervals.map((i) => i.semitones);
   let play: HTMLElement | null = null;
   if (st.fretMode === 'scale') {
-    const focused = nps
+    const focused = conn
+      ? conn.run.map((n) => n.midi)
+      : nps
       ? nps.frets.flatMap((fs, str) => fs.map((f) => opens[str] + f))
       : focusShapes.length
         ? positionsIn(tn, r, opens, st.frets, (str, f) => focusShapes.some((sh) => inWindow(sh, str, f)))
         : null;
-    play = playButton(focused ? 'Play this position' : 'Play scale', () => {
+    play = playButton(conn ? 'Play this run' : focused ? 'Play this position' : 'Play scale', () => {
       const run = focused ?? scaleMidis(pc(st.root), semis);
       playSequence([...run, ...[...run].reverse().slice(1)], 0.22);
     });
@@ -552,7 +632,7 @@ export function renderFretboard(root: HTMLElement, st: State = getState()): void
             : h('div', { class: 'neck-scroll', tabindex: '0', 'aria-label': 'Fretboard, scroll horizontally' }, svg),
           neckFoot(st),
         ]),
-    info(st, r, voicings, cagedActive, shapes, nps, play),
+    info(st, r, voicings, cagedActive, shapes, nps, play, conn),
     ...(st.fretMode === 'chord' ? [voicingLibrary(r, tn, library, chosen, opens)] : []),
     ...(st.fretMode === 'caged' ? [cagedSection(st, r, tn, shapes, opens)] : []),
   );
@@ -649,9 +729,15 @@ function cagedSection(st: State, r: Resolved, tn: Tuning, shapes: CagedShape[], 
  */
 function tabPositions(
   st: State, tn: Tuning, r: Resolved, opens: number[], pattern: Pattern,
-  shapes: CagedShape[], focusShapes: CagedShape[], npsAll: NpsPosition[], nps: NpsPosition | undefined,
+  shapes: CagedShape[], focusShapes: CagedShape[], npsAll: NpsPosition[], nps: NpsPosition | undefined, conn: Connector | null,
 ): { positions: TabPosition[]; hint: string } {
   const semis = r.intervals.map((i) => i.semitones);
+  if (conn) {
+    return {
+      positions: [{ title: chainName(conn.chain), frets: [conn.chain[0].minFret, conn.chain[conn.chain.length - 1].maxFret], notes: conn.run, step: 0.5 }],
+      hint: `The run climbs from one position into the next and back down. Where the fret numbers jump on one string, that is the shift: slide the finger rather than lifting it.`,
+    };
+  }
   const fromNps = (ps: NpsPosition[]): TabPosition[] =>
     ps.map((p) => ({
       title: `Position ${p.number}`,
@@ -721,6 +807,7 @@ function effectivePattern(st: State, tn: Tuning, r: Resolved): Pattern {
     return isStandard(tn) && has ? 'caged' : 'none';
   }
   if (st.pattern === '3nps') return st.fretMode === 'scale' && r.notes.length === 7 ? '3nps' : 'none';
+  if (st.pattern === 'connect') return st.fretMode === 'scale' && isStandard(tn) && !!r.cagedQuality ? 'connect' : 'none';
   return 'none';
 }
 
