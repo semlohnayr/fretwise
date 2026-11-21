@@ -26,6 +26,8 @@ export interface State {
   caged: 'all' | 'C' | 'A' | 'G' | 'E' | 'D';
   /** Three-notes-per-string position, 1–7. */
   npsPosition: number;
+  /** Scale mode: show the neck, or each position written out as tab. */
+  scaleView: 'neck' | 'tab';
   /** Selected chord voicing, identified by its tab name (e.g. "x32010"). */
   voicing: string | null;
   /* Capo calculator */
@@ -71,6 +73,7 @@ const initial: State = {
   pattern: 'none',
   caged: 'all',
   npsPosition: 1,
+  scaleView: 'neck',
   voicing: null,
   capoTarget: n('A'),
   capoQuality: 'major',

@@ -1214,3 +1214,14 @@ body.metro-open { padding-bottom: calc(var(--dock-h, 260px) + 16px); }
   .answers:has(> button:nth-child(12):last-child) { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
   .answers:has(> button:nth-child(7):last-child) button, .answers:has(> button:nth-child(12):last-child) button { min-width: 0; padding-inline: 0; }
 }
+
+/* ---------- Scales as tab ---------- */
+.scale-tabs { margin: 6px 0 12px; }
+.scale-tabs > .hint { margin: 0 0 6px; }
+.scale-tab { margin: 14px 0 0; }
+.scale-tab-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 6px; }
+.scale-tab-head h4 { margin: 0 6px 0 0; font-size: 1.05rem; display: flex; align-items: baseline; gap: 8px; }
+.scale-tab-head h4 small { font-weight: 500; font-size: 0.85rem; color: var(--ink-soft); }
+@media (max-width: 600px) {
+  .scale-tab svg.tab { min-width: 0; }
+}

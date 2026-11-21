@@ -2,7 +2,7 @@ import {
   type Interval, type Note, type Tuning, type CagedShape, type TriadVoicing, type NpsPosition, type Voicing,
   SCALES, CHORDS, TUNINGS, scaleById, chordById, scaleNotes, chordNotes, chordSymbol,
   noteName, pc, fretPc, isStandard, parseTuning, cagedShapes, cagedChordShapes, inCagedBox, cagedBoxTest, CAGED_CHORDS, CAGED_CHORD_IDS, CAGED_ORDER, triadVoicings, threeNps,
-  chordVoicings, voicingName, stringMidis,
+  chordVoicings, voicingName, stringMidis, autoTab,
   INVERSION_NAMES, intervalLabel, intervalName, tuningLabel, MODES, parentMajor,
 } from '../theory';
 import { getState, setState, type State, type FretMode, type Pattern } from '../state';
@@ -11,6 +11,7 @@ import { degreeClass, noteRow, rootPicker, playButton } from './controls';
 import { playNote, playChord, playSequence, playProgression, scaleMidis, chordMidis } from '../audio';
 import { setTrack, guideTrack } from '../metronome';
 import { markPos } from './highlight';
+import { scaleTabs, type TabPosition } from './scaletab';
 
 type GuideNote = { midi: number; pos: string };
 
@@ -327,6 +328,9 @@ function controls(st: State, tn: Tuning, tuningError: string | undefined, r: Res
       st.fretMode === 'scale' || st.fretMode === 'chord'
         ? segmented('Pattern', pattern, patternOpts, (p) => setState({ pattern: p, voicing: null }))
         : null,
+      st.fretMode === 'scale'
+        ? segmented('View', st.scaleView, [{ value: 'neck', label: 'Neck' }, { value: 'tab', label: 'Tab' }], (scaleView) => setState({ scaleView }))
+        : null,
       pattern === 'caged' && st.fretMode !== 'caged'
         ? segmented('Shape', st.caged, (['all', 'C', 'A', 'G', 'E', 'D'] as const).map((v) => ({ value: v, label: v === 'all' ? 'All' : v })), (caged) => setState({ caged }))
         : null,
@@ -504,6 +508,10 @@ export function renderFretboard(root: HTMLElement, st: State = getState()): void
   }
   setTrack(guide && guide.length ? guideTrack(guide, guideLabel, markPos) : null);
 
+  // Tab view: each position written out (it sets its own play-along).
+  const tabView = st.fretMode === 'scale' && st.scaleView === 'tab';
+  const tabs = tabView ? tabPositions(st, tn, r, opens, pattern, shapes, focusShapes, npsAll, nps) : null;
+
   // What the play button plays depends on what is highlighted.
   const semis = r.intervals.map((i) => i.semitones);
   let play: HTMLElement | null = null;
@@ -536,10 +544,14 @@ export function renderFretboard(root: HTMLElement, st: State = getState()): void
   root.replaceChildren(
     pageTitle('Fretboard', 'Scales, chords, triads and CAGED shapes on the neck. Tap any note to hear it.'),
     controls(st, tn, error, r),
-    phoneLayout()
-      ? h('div', { class: 'neck-scroll upright-wrap' }, uprightNeck(svg))
-      : h('div', { class: 'neck-scroll', tabindex: '0', 'aria-label': 'Fretboard, scroll horizontally' }, svg),
-    neckFoot(st),
+    ...(tabView
+      ? [scaleTabs(tabs!.positions, tn.strings.map((x) => noteName(x)), r.title, tabs!.hint, phoneLayout())]
+      : [
+          phoneLayout()
+            ? h('div', { class: 'neck-scroll upright-wrap' }, uprightNeck(svg))
+            : h('div', { class: 'neck-scroll', tabindex: '0', 'aria-label': 'Fretboard, scroll horizontally' }, svg),
+          neckFoot(st),
+        ]),
     info(st, r, voicings, cagedActive, shapes, nps, play),
     ...(st.fretMode === 'chord' ? [voicingLibrary(r, tn, library, chosen, opens)] : []),
     ...(st.fretMode === 'caged' ? [cagedSection(st, r, tn, shapes, opens)] : []),
@@ -625,6 +637,71 @@ function cagedSection(st: State, r: Resolved, tn: Tuning, shapes: CagedShape[], 
     ),
     h('p', { class: 'hint' }, 'Tap a shape to hear it and light it up on the neck; tap it again to see all of them.'),
   );
+}
+
+/* ---------- Scales as tab ---------- */
+
+/**
+ * The positions to write out as tab, following the Pattern setting: the
+ * chosen CAGED box or 3-per-string position, or all of them. With no
+ * pattern: every CAGED box in standard tuning, else every 3-per-string
+ * position for a seven-note scale, else two octaves up from the lowest root.
+ */
+function tabPositions(
+  st: State, tn: Tuning, r: Resolved, opens: number[], pattern: Pattern,
+  shapes: CagedShape[], focusShapes: CagedShape[], npsAll: NpsPosition[], nps: NpsPosition | undefined,
+): { positions: TabPosition[]; hint: string } {
+  const semis = r.intervals.map((i) => i.semitones);
+  const fromNps = (ps: NpsPosition[]): TabPosition[] =>
+    ps.map((p) => ({
+      title: `Position ${p.number}`,
+      frets: [p.minFret, p.maxFret],
+      notes: p.frets.flatMap((fs, str) => fs.map((f) => ({ string: str, fret: f, midi: opens[str] + f }))),
+      step: 1 / 3,
+    }));
+  if (pattern === '3nps') {
+    return { positions: fromNps(nps ? [nps] : npsAll), hint: 'Three notes on every string, written as triplets so each string takes one beat. Pick strictly alternate: down-up-down, up-down-up.' };
+  }
+  const cagedOk = isStandard(tn) && !!r.cagedQuality;
+  if (pattern === 'caged' || cagedOk) {
+    const boxes = pattern === 'caged' ? (focusShapes.length ? focusShapes : shapes) : cagedShapes(st.root, r.cagedQuality!, st.frets, scaleParentPc(st));
+    const test = cagedBoxTest(tn, pc(st.root), r.intervals, r.cagedQuality!, scaleParentPc(st));
+    const positions = boxes.map((sh) => {
+      const seen = new Set<number>();
+      const notes: TabPosition['notes'] = [];
+      // Strings low to high, so where a pitch sits on two strings the lower string keeps it and the run stays in position.
+      tn.strings.forEach((_, str) => {
+        for (let f = sh.window[0]; f <= sh.window[1]; f++) {
+          const midi = opens[str] + f;
+          if (test(sh, str, f) && r.marks.has(fretPc(tn, str, f)) && !seen.has(midi)) {
+            seen.add(midi);
+            notes.push({ string: str, fret: f, midi });
+          }
+        }
+      });
+      notes.sort((a, b) => a.midi - b.midi);
+      return { title: `${sh.name} shape`, frets: [sh.window[0], sh.window[1]] as [number, number], notes, step: 0.5 };
+    });
+    return {
+      positions,
+      hint: `${pattern === 'caged' && focusShapes.length ? 'This CAGED position' : 'Each CAGED position, low on the neck to high'}, from the lowest note to the highest and back, in eighth notes with alternate picking.`,
+    };
+  }
+  if (r.notes.length === 7) {
+    return { positions: fromNps(threeNps(tn, pc(st.root), semis, st.frets)), hint: 'Each 3-per-string position, written as triplets so each string takes one beat.' };
+  }
+  // Two octaves from the lowest root, fingered to stay in one area of the neck.
+  const low = opens[0] + ((pc(st.root) - (opens[0] % 12)) + 12) % 12;
+  const run: number[] = [];
+  for (let o = 0; o < 2; o++) semis.forEach((x) => run.push(low + 12 * o + x));
+  run.push(low + 24);
+  const tab = autoTab(tn, run, { style: 'position', position: Math.max(1, low - opens[0]), maxFret: st.frets });
+  const notes = run.flatMap((midi, i) => (tab[i] ? [{ ...tab[i]!, midi }] : []));
+  const frets = notes.map((n) => n.fret);
+  return {
+    positions: notes.length ? [{ title: 'Two octaves', frets: [Math.min(...frets), Math.max(...frets)], notes, step: 0.5 }] : [],
+    hint: 'Two octaves up from the lowest root and back, in eighth notes with alternate picking.',
+  };
 }
 
 /** Pattern actually in effect: falls back to none when the selection can't use it. */

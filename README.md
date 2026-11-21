@@ -14,6 +14,7 @@ An interactive guitar and music theory workbench that runs in the browser. Its v
 - Scale, Chord, Triads and Find-a-note modes.
 - 13 scales (all seven modes, harmonic and melodic minor, pentatonics, minor and major blues) and 19 chord types up to ninths.
 - Patterns: CAGED boxes, or seven three-notes-per-string positions for any seven-note scale (in any tuning).
+- Scales as tab: switch View to Tab to see each position written out up and back down, with pick directions. It follows the Pattern setting (one CAGED box or 3-per-string position, or all of them); 3-per-string positions are written as triplets. Each line plays on its own or with the metronome, lighting the notes as they sound.
 - Voicing library: every playable root-position grip for the chosen chord and tuning, drawn as chord diagrams. Select one to light it up on the neck and hear it.
 - Labels as intervals or note names. Every dot is colored by interval function, using the same colors in every view.
 - CAGED: show all five shapes as boxes or focus on one; in Chord mode the grip itself is ringed. Available in standard tuning for anything with a major or minor triad inside it.
@@ -121,6 +122,7 @@ src/
     quiz.ts        Practice question generators (seedable)
     tempo.ts       Tempo ramp, tap tempo and click-pattern helpers
     abc.ts         ABC notation parser, repeats, parts and timelines
+    scaletab.ts    Scales written out as tab, position by position
     tab.ts         Automatic fingering and pick direction
     melodygen.ts   Random melody generator
     backing.ts     Chord symbols and boom-chuck backing
