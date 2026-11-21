@@ -449,3 +449,28 @@ export function movableShape(chordId: string, name: CagedName): MovableShape | n
   const rels = notes.map((x) => x.rel);
   return { ref: tpl.ref, notes, lo: Math.min(...rels), hi: Math.max(...rels), muted };
 }
+
+/* ---------------- Open position ---------------- */
+
+/**
+ * The scale in open position: every note in it between the nut and the 4th
+ * fret, each pitch once, on the string that keeps it lowest on the neck (so
+ * an open string beats the same note fretted on the string below). Null when
+ * fewer than four open strings belong to the scale, where open position is
+ * no easier than a closed shape.
+ */
+export function openPosition(tn: Tuning, scalePcs: number[], maxFret = 4): { string: number; fret: number; midi: number }[] | null {
+  const pcs = new Set(scalePcs.map((x) => mod(x, 12)));
+  if (tn.strings.filter((x) => pcs.has(pc(x))).length < 4) return null;
+  const opens = stringMidis(tn);
+  const best = new Map<number, { string: number; fret: number; midi: number }>();
+  tn.strings.forEach((_, s) => {
+    for (let f = 0; f <= maxFret; f++) {
+      const midi = opens[s] + f;
+      if (!pcs.has(mod(midi, 12))) continue;
+      const cur = best.get(midi);
+      if (!cur || f < cur.fret) best.set(midi, { string: s, fret: f, midi });
+    }
+  });
+  return [...best.values()].sort((a, b) => a.midi - b.midi);
+}

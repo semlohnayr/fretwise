@@ -2,7 +2,7 @@ import {
   type Interval, type Note, type Tuning, type CagedShape, type TriadVoicing, type NpsPosition, type Voicing,
   SCALES, CHORDS, TUNINGS, scaleById, chordById, scaleNotes, chordNotes, chordSymbol,
   noteName, pc, fretPc, isStandard, parseTuning, cagedShapes, cagedChordShapes, inCagedBox, cagedBoxTest, CAGED_CHORDS, CAGED_CHORD_IDS, CAGED_ORDER, triadVoicings, threeNps,
-  chordVoicings, voicingName, stringMidis, autoTab,
+  chordVoicings, voicingName, stringMidis, autoTab, openPosition,
   INVERSION_NAMES, intervalLabel, intervalName, tuningLabel, MODES, parentMajor,
 } from '../theory';
 import { getState, setState, type State, type FretMode, type Pattern } from '../state';
@@ -662,16 +662,24 @@ function tabPositions(
   if (pattern === '3nps') {
     return { positions: fromNps(nps ? [nps] : npsAll), hint: 'Three notes on every string, written as triplets so each string takes one beat. Pick strictly alternate: down-up-down, up-down-up.' };
   }
+  // Open position leads the list, unless one CAGED box is chosen.
+  const op = pattern === 'caged' && focusShapes.length ? null : openPosition(tn, r.notes.map(pc));
+  const open: TabPosition[] = op
+    ? [{ title: 'Open position', frets: [0, Math.max(...op.map((x) => x.fret))], notes: op, step: 0.5 }]
+    : [];
+  const openHint = op ? ' Open position uses the open strings wherever the scale has them; the CAGED shapes stay fretted so they move to any key.' : '';
   const cagedOk = isStandard(tn) && !!r.cagedQuality;
   if (pattern === 'caged' || cagedOk) {
     const boxes = pattern === 'caged' ? (focusShapes.length ? focusShapes : shapes) : cagedShapes(st.root, r.cagedQuality!, st.frets, scaleParentPc(st));
     const test = cagedBoxTest(tn, pc(st.root), r.intervals, r.cagedQuality!, scaleParentPc(st));
-    const positions = boxes.map((sh) => {
+    const positions = boxes.map((full) => {
+      // In tab the box is the movable fingering: no open strings, even near the nut.
+      const sh: CagedShape = { ...full, open: undefined, window: [full.minFret, full.maxFret] };
       const seen = new Set<number>();
       const notes: TabPosition['notes'] = [];
       // Strings low to high, so where a pitch sits on two strings the lower string keeps it and the run stays in position.
       tn.strings.forEach((_, str) => {
-        for (let f = sh.window[0]; f <= sh.window[1]; f++) {
+        for (let f = Math.max(0, sh.window[0]); f <= sh.window[1]; f++) {
           const midi = opens[str] + f;
           if (test(sh, str, f) && r.marks.has(fretPc(tn, str, f)) && !seen.has(midi)) {
             seen.add(midi);
@@ -683,12 +691,12 @@ function tabPositions(
       return { title: `${sh.name} shape`, frets: [sh.window[0], sh.window[1]] as [number, number], notes, step: 0.5 };
     });
     return {
-      positions,
-      hint: `${pattern === 'caged' && focusShapes.length ? 'This CAGED position' : 'Each CAGED position, low on the neck to high'}, from the lowest note to the highest and back, in eighth notes with alternate picking.`,
+      positions: [...open, ...positions],
+      hint: `${pattern === 'caged' && focusShapes.length ? 'This CAGED position' : 'Each position, low on the neck to high'}, from the lowest note to the highest and back, in eighth notes with alternate picking.${openHint}`,
     };
   }
   if (r.notes.length === 7) {
-    return { positions: fromNps(threeNps(tn, pc(st.root), semis, st.frets)), hint: 'Each 3-per-string position, written as triplets so each string takes one beat.' };
+    return { positions: [...open, ...fromNps(threeNps(tn, pc(st.root), semis, st.frets))], hint: `Each 3-per-string position, written as triplets so each string takes one beat.${openHint}` };
   }
   // Two octaves from the lowest root, fingered to stay in one area of the neck.
   const low = opens[0] + ((pc(st.root) - (opens[0] % 12)) + 12) % 12;
@@ -699,8 +707,8 @@ function tabPositions(
   const notes = run.flatMap((midi, i) => (tab[i] ? [{ ...tab[i]!, midi }] : []));
   const frets = notes.map((n) => n.fret);
   return {
-    positions: notes.length ? [{ title: 'Two octaves', frets: [Math.min(...frets), Math.max(...frets)], notes, step: 0.5 }] : [],
-    hint: 'Two octaves up from the lowest root and back, in eighth notes with alternate picking.',
+    positions: [...open, ...(notes.length ? [{ title: 'Two octaves', frets: [Math.min(...frets), Math.max(...frets)] as [number, number], notes, step: 0.5 }] : [])],
+    hint: `Two octaves up from the lowest root and back, in eighth notes with alternate picking.${openHint}`,
   };
 }
 

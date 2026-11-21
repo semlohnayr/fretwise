@@ -53,7 +53,7 @@ function line(p: TabPosition, key: number, stringNames: string[], label: string,
   const notes: TabNote[] = seq.map((n, i) => ({ onset: i * p.step, dur: p.step, pos: { string: n.string, fret: n.fret }, pick: picks[i] }));
   const length = Math.max(4, Math.ceil((seq.length * p.step) / 4) * 4);
   const [lo, hi] = p.frets;
-  const where = lo === 0 ? `open position to fret ${hi}` : `frets ${lo}–${hi}`;
+  const where = lo === 0 ? `nut to fret ${hi}` : `frets ${lo}–${hi}`;
   return h(
     'section',
     { class: 'scale-tab', 'data-k': String(key) },

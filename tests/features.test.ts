@@ -4,7 +4,7 @@ import {
   capoOptions, translateCapo, keyLabel, seeded, noteFindQuestion, fretIntervalQuestion, earIntervalQuestion,
   cagedChordShapes, CAGED_CHORDS, CAGED_CHORD_IDS, movableShape,
   chordQuizQuestion, fretPc, BASIC_INTERVALS, parseTuning,
-  MANDOLIN, BASS4, BASS5, cagedShapes, cagedBoxTest, MODES, parentMajor, openGrips, closedGrips, mandolinPositions, arpeggioBox, bassLine, harmonize, mod,
+  MANDOLIN, BASS4, BASS5, openPosition, scaleNotes, cagedShapes, cagedBoxTest, MODES, parentMajor, openGrips, closedGrips, mandolinPositions, arpeggioBox, bassLine, harmonize, mod,
 } from '../src/theory';
 import { renderString, midiToHz } from '../src/audio';
 
@@ -363,5 +363,23 @@ describe('CAGED scale boxes', () => {
     const e = cagedShapes(n('A'), 'minor', 15).find((x) => x.name === 'E')!;
     expect(e.window).toEqual([4, 8]);
     expect(e.strings![0]).toEqual([5, 8]);
+  });
+});
+
+describe('open position', () => {
+  const tn = TUNINGS[0];
+  const frets = (key: string, scale: string) => {
+    const op = openPosition(tn, scaleNotes(n(key), scaleById(scale)).map(pc));
+    return op ? tn.strings.map((_, s) => op.filter((x) => x.string === s).map((x) => x.fret)) : null;
+  };
+  it('G major uses the open strings and stays within the first four frets', () => {
+    expect(frets('G', 'ionian')).toEqual([[0, 2, 3], [0, 2, 3], [0, 2, 4], [0, 2], [0, 1, 3], [0, 2, 3]]);
+  });
+  it('C major is the standard first-position scale', () => {
+    expect(frets('C', 'ionian')).toEqual([[0, 1, 3], [0, 2, 3], [0, 2, 3], [0, 2], [0, 1, 3], [0, 1, 3]]);
+  });
+  it('keys with few open strings have no open position', () => {
+    expect(frets('Bb', 'ionian')).toBeNull();
+    expect(frets('Eb', 'ionian')).toBeNull();
   });
 });
