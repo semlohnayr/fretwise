@@ -9,6 +9,7 @@ import { n } from '../theory';
 import { h } from './dom';
 import { focusMelody } from './melody';
 import * as metro from '../metronome';
+import { setOpen as openMetronome } from './metronome';
 
 /** Go to the page (and exercise) a step is about. */
 export function openStep(o: StepOpen): void {
@@ -28,7 +29,17 @@ export function openStep(o: StepOpen): void {
   if (o.npsPosition) patch.npsPosition = o.npsPosition;
   if (o.caged) patch.caged = o.caged;
   if (o.modesView) patch.modesView = o.modesView;
+  if (o.scaleView) patch.scaleView = o.scaleView;
   setState(patch);
+  if (o.metronome) {
+    const m = o.metronome;
+    metro.update({
+      ...(m.bpm ? { bpm: m.bpm } : {}),
+      ...(m.subdivision ? { subdivision: m.subdivision } : {}),
+      ...(m.ramp ? { ramp: { ...m.ramp }, rampOn: true } : { rampOn: false }),
+    });
+    openMetronome(true);
+  }
 }
 
 let lastKey = '';

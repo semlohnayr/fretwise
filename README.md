@@ -59,7 +59,7 @@ An interactive guitar and music theory workbench that runs in the browser. Its v
 - Grade my playing: play the phrase into your microphone after a count-in and get each note marked right, wrong octave, wrong note or not heard, with your average timing (rushing or dragging). A one-time calibration measures your microphone's delay. Grading listens for each pick attack and the new pitch at that moment, so strings ringing over each other do not throw it off.
 
 **Practice** (practice plans)
-- Five practice plans (Quick 15, Balanced 30, Speed builder, Learn a tune, Know the neck), each a list of timed steps with a short how-to.
+- Six practice plans (Quick 15, Balanced 30, Speed builder, Learn a tune, Know the neck, 16th-note rhythm), each a list of timed steps with a short how-to. Steps can set up the metronome too: the 16th-note plan clicks every 16th and turns on the speed trainer for its scale step.
 - Start a plan and a bar under the header counts down each step, plays a soft chime when its time is up, and takes you straight to the exercise. Pause, skip ahead or end at any time; adjust step lengths before you start.
 - A practice log in your browser tracks minutes per day, the last seven days and your streak.
 - Practice tips: warming up, accuracy before speed, staying relaxed, short loops, ending with music.

@@ -19,6 +19,13 @@ export interface StepOpen {
   npsPosition?: number;
   caged?: 'all' | 'C' | 'A' | 'G' | 'E' | 'D';
   modesView?: 'parallel' | 'relative';
+  /** Fretboard scale mode: neck or tab view. */
+  scaleView?: 'neck' | 'tab';
+  /**
+   * Metronome set-up for the step: tempo, clicks per beat (4 = 16ths) and
+   * the speed trainer. The metronome opens, ready to start.
+   */
+  metronome?: { bpm?: number; subdivision?: number; ramp?: { from: number; to: number; step: number; every: number } };
   /** Melody page details: part (-1 = whole tune), two-bar phrase (-1 = all), starting fret, chord-changes key and progression. */
   melody?: { part?: number; phrase?: number; warmFret?: number; changesKey?: string; changesProg?: string };
 }
@@ -110,6 +117,49 @@ export const PLANS: Plan[] = [
       { id: 'intervals', title: 'Intervals on the neck', minutes: 5, how: 'Learn the shapes: a 5th is one string up and two frets over, an octave two strings up and two frets over. Add one fret whenever the shape crosses from the G string to the B string.', open: { view: 'practice', quiz: 'fret-interval' } },
       { id: 'caged', title: 'CAGED tour in a new key', minutes: 5, how: 'Pick a key you rarely use. Step through the five shapes and play each chord grip.', open: { view: 'fretboard', fretMode: 'chord', chordId: 'maj', root: 'Bb', pattern: 'caged', caged: 'all' } },
       { id: 'modes', title: 'Hear the modes', minutes: 5, how: 'Play each mode over its drone, brightest to darkest, and name the note that changes each time.', open: { view: 'modes', scaleId: 'mixolydian', modesView: 'parallel' } },
+    ],
+  },
+  {
+    id: 'sixteenths-15',
+    name: '16th-note rhythm',
+    summary: 'Fifteen minutes on 16th notes: feel the subdivision, move the accent, learn the common one-beat rhythms, then use them in a scale and a fiddle tune. The metronome clicks every 16th, so each click is one note.',
+    steps: [
+      { ...LOOSEN, minutes: 1 },
+      {
+        id: 'ladder',
+        title: 'Subdivision ladder',
+        minutes: 3,
+        how: 'Mute the strings and pick one string, counting out loud. Four beats each of quarters, 8ths, triplets and 16ths, then back down without stopping. The clicks are 16ths: a quarter note is every fourth click, an 8th every second. Pick down on the numbers and the "&", up on the "e" and "a", and keep the hand moving even when you skip a note.',
+        open: { view: 'melody', melodyTab: 'warmups', warmupId: 'open-strings', metronome: { bpm: 60, subdivision: 4 } },
+      },
+      {
+        id: 'accents',
+        title: 'Move the accent',
+        minutes: 2,
+        how: 'Steady 16ths on one open string. Accent only the "1" of each beat for a bar, then only the "e", then the "&", then the "a". The upstroke accents ("e" and "a") are where time slips, so give them extra bars.',
+        open: { view: 'melody', melodyTab: 'warmups', warmupId: 'open-strings', metronome: { bpm: 60, subdivision: 4 } },
+      },
+      {
+        id: 'cells',
+        title: 'One-beat rhythms',
+        minutes: 2,
+        open: { view: 'melody', melodyTab: 'warmups', warmupId: 'open-strings', metronome: { bpm: 60, subdivision: 4 } },
+        how: 'Loop each for a bar, keeping the down-up motion and just missing the string on the silent 16ths: "1 e & a" (four 16ths), "1 & a" (8th, two 16ths: the gallop), "1 e &" (two 16ths, 8th), "1 e a" (16th, 8th, 16th), "1 a" (dotted 8th, 16th), "e & a" (rest, then three). Then chain two, such as "1 & a, 1 e &".',
+      },
+      {
+        id: 'scale',
+        title: 'G major scale in 16ths',
+        minutes: 4,
+        how: 'One note per click, four per beat, up and back down the E shape. The speed trainer is set to climb from 60 to 90 BPM, 2 BPM every 4 bars: start it and stay with it until it gets messy, then note that tempo and start just below it next time.',
+        open: { view: 'fretboard', fretMode: 'scale', scaleId: 'ionian', root: 'G', pattern: 'caged', caged: 'E', scaleView: 'tab', metronome: { subdivision: 4, ramp: { from: 60, to: 90, step: 2, every: 4 } } },
+      },
+      {
+        id: 'tune',
+        title: 'Soldier’s Joy in 16ths',
+        minutes: 3,
+        how: 'Fiddle tunes are steady streams of 16ths in 2/4. Play the tune with four notes to each beat, slowly, and keep going through mistakes. On a strumming day, swap this for muted 16th strumming on G, C and D: accent "1", the "&" of 2 and the "e" of 3, and ghost the rest.',
+        open: { view: 'melody', melodyTab: 'tunes', tuneId: 'soldiers-joy', melody: { part: -1, phrase: -1 }, metronome: { bpm: 60, subdivision: 4 } },
+      },
     ],
   },
 ];

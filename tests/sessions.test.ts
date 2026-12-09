@@ -57,6 +57,7 @@ describe('plans and warm-ups', () => {
     expect(total('speed-25')).toBe(25);
     expect(total('tune-40')).toBe(40);
     expect(total('neck-20')).toBe(20);
+    expect(total('sixteenths-15')).toBe(15);
   });
 
   it('warm-ups stay on the neck and keep one finger per fret', () => {
@@ -77,5 +78,17 @@ describe('plans and warm-ups', () => {
         }
       }
     }
+  });
+});
+
+describe('16th-note rhythm plan', () => {
+  it('clicks 16ths on every step that sets the metronome, and the scale step ramps 60 to 90', () => {
+    const plan = PLANS.find((p) => p.id === 'sixteenths-15')!;
+    const set = plan.steps.filter((s) => s.open?.metronome);
+    expect(set.length).toBe(5);
+    for (const s of set) expect(s.open!.metronome!.subdivision).toBe(4);
+    const scale = plan.steps.find((s) => s.id === 'scale')!;
+    expect(scale.open!.metronome!.ramp).toEqual({ from: 60, to: 90, step: 2, every: 4 });
+    expect(scale.open!.scaleView).toBe('tab');
   });
 });
