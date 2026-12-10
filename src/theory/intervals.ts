@@ -45,7 +45,7 @@ const QUALITY_NAMES: Record<string, string> = {
   '3:3': 'Minor 3rd', '3:4': 'Major 3rd', '4:5': 'Perfect 4th', '4:6': 'Augmented 4th',
   '5:6': 'Diminished 5th', '5:7': 'Perfect 5th', '5:8': 'Augmented 5th',
   '6:8': 'Minor 6th', '6:9': 'Major 6th', '7:9': 'Diminished 7th', '7:10': 'Minor 7th',
-  '7:11': 'Major 7th', '9:13': 'Minor 9th', '9:14': 'Major 9th', '9:15': 'Augmented 9th',
+  '7:11': 'Major 7th', '8:12': 'Octave', '9:13': 'Minor 9th', '9:14': 'Major 9th', '9:15': 'Augmented 9th',
   '11:17': 'Perfect 11th', '11:18': 'Augmented 11th', '13:20': 'Minor 13th', '13:21': 'Major 13th',
 };
 

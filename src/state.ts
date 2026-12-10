@@ -1,6 +1,6 @@
 import { type Note, type BassStyle, n, noteName, SCALES, CHORDS } from './theory';
 
-export type View = 'circle' | 'fretboard' | 'modes' | 'shapes' | 'instruments' | 'melody' | 'capo' | 'practice' | 'sessions';
+export type View = 'circle' | 'intervals' | 'fretboard' | 'modes' | 'instruments' | 'melody' | 'capo' | 'practice' | 'sessions';
 export type Pattern = 'none' | 'caged' | '3nps' | 'connect';
 export type QuizKind = 'note' | 'fret-interval' | 'ear-interval' | 'ear-chord';
 export type MelodyTab = 'warmups' | 'tunes' | 'licks' | 'random' | 'changes';
@@ -28,6 +28,10 @@ export interface State {
   npsPosition: number;
   /** Scale mode: show the neck, or each position written out as tab. */
   scaleView: 'neck' | 'tab';
+  /** CAGED chords: the neck, or the chart of every movable shape. */
+  chordView: 'neck' | 'chart';
+  /** Intervals page: the selected interval, in semitones (0-12). */
+  intervalSemis: number;
   /** Connector scales: first box of the chain (in neck order), how many boxes, and the string to shift on (2 boxes). */
   connectFrom: number;
   connectSpan: 2 | 3;
@@ -78,6 +82,8 @@ const initial: State = {
   caged: 'all',
   npsPosition: 1,
   scaleView: 'neck',
+  chordView: 'neck',
+  intervalSemis: 7,
   connectFrom: 0,
   connectSpan: 2,
   connectShift: 2,
@@ -137,7 +143,9 @@ export function fromHash(): Partial<State> {
   const [view, query = ''] = location.hash.replace(/^#/, '').split('?');
   const p = new URLSearchParams(query);
   const out: Partial<State> = {};
-  if (view === 'circle' || view === 'fretboard' || view === 'modes' || view === 'shapes' || view === 'instruments' || view === 'melody' || view === 'capo' || view === 'practice' || view === 'sessions') out.view = view;
+  if (view === 'circle' || view === 'intervals' || view === 'fretboard' || view === 'modes' || view === 'instruments' || view === 'melody' || view === 'capo' || view === 'practice' || view === 'sessions') out.view = view;
+  // The old Chord chart page is now a view of CAGED chords on the Fretboard page.
+  if (view === 'shapes') Object.assign(out, { view: 'fretboard', fretMode: 'caged', chordView: 'chart' });
   try {
     if (p.get('root')) out.root = n(p.get('root')!);
   } catch {
@@ -148,7 +156,7 @@ export function fromHash(): Partial<State> {
   const chord = p.get('chord');
   if (chord && CHORDS.some((x) => x.id === chord)) out.chordId = chord;
   const mode = p.get('mode');
-  if (mode === 'scale' || mode === 'chord' || mode === 'caged' || mode === 'triads' || mode === 'notes') out.fretMode = mode;
+  if (view !== 'shapes' && (mode === 'scale' || mode === 'chord' || mode === 'caged' || mode === 'triads' || mode === 'notes')) out.fretMode = mode;
   const inst = p.get('inst');
   if (inst === 'mandolin' || inst === 'bass') out.instrument = inst;
   return out;

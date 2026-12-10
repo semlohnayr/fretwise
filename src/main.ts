@@ -4,7 +4,7 @@ import { renderFretboard } from './ui/fretboard';
 import { renderModes } from './ui/modes';
 import { renderCapo } from './ui/capo';
 import { renderMelody } from './ui/melody';
-import { renderShapes } from './ui/shapes';
+import { renderIntervals } from './ui/intervals';
 import { renderInstruments } from './ui/instruments';
 import { renderSessions } from './ui/sessions';
 import { initSessionBar } from './ui/sessionbar';
@@ -23,9 +23,9 @@ const NAV: { group: string; views: { id: View; label: string; title: string }[] 
     group: 'Learn',
     views: [
       { id: 'circle', label: 'Circle', title: 'Circle of fifths, keys and chords' },
-      { id: 'fretboard', label: 'Fretboard', title: 'Scales, chords, triads and patterns on the neck' },
+      { id: 'intervals', label: 'Intervals', title: 'How each interval sounds and where it sits on the neck' },
+      { id: 'fretboard', label: 'Fretboard', title: 'Scales, chords, CAGED shapes and the chord chart' },
       { id: 'modes', label: 'Modes', title: 'The seven modes compared' },
-      { id: 'shapes', label: 'Chord chart', title: 'Every movable CAGED chord shape on one printable page' },
       { id: 'instruments', label: 'Mandolin & bass', title: 'Scales, chop chords, arpeggios and bass lines for mandolin and bass guitar' },
       { id: 'capo', label: 'Capo', title: 'Capo calculator' },
     ],
@@ -120,7 +120,7 @@ function render(st: State): void {
   else if (st.view === 'fretboard') renderFretboard(main, st);
   else if (st.view === 'modes') renderModes(main, st);
   else if (st.view === 'melody') renderMelody(main, st);
-  else if (st.view === 'shapes') renderShapes(main);
+  else if (st.view === 'intervals') renderIntervals(main, st);
   else if (st.view === 'instruments') renderInstruments(main, st);
   else if (st.view === 'capo') renderCapo(main, st);
   else if (st.view === 'sessions') renderSessions(main, st);
