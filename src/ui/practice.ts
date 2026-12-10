@@ -288,7 +288,10 @@ export function renderPractice(root: HTMLElement, st: State = getState()): void 
       'section',
       { class: 'quiz' },
       h('div', { class: 'quiz-head' },
-        h('p', { class: 'prose' }, INTRO[kind]),
+        h('p', { class: 'prose' }, INTRO[kind],
+          kind === 'fret-interval' || kind === 'ear-interval'
+            ? h('button', { type: 'button', class: 'link-button', onclick: () => setState({ view: 'intervals' }) }, ' Learn how each interval sounds and looks on the Intervals page.')
+            : null),
         h('dl', { class: 'score' },
           h('div', {}, h('dt', {}, 'Score'), h('dd', {}, sc.total ? `${sc.right}/${sc.total} (${pct}%)` : '–')),
           h('div', {}, h('dt', {}, 'Streak'), h('dd', {}, String(sc.streak))),

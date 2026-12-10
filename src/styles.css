@@ -767,7 +767,7 @@ svg.tab { display: block; width: 100%; min-width: 640px; max-width: 980px; heigh
 .session-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
 
 .sessions-layout { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(280px, 1fr); gap: 40px; align-items: start; }
-.plan-cards { list-style: none; padding: 0; margin: 12px 0 20px; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.plan-cards { list-style: none; padding: 0; margin: 12px 0 20px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .plan-cards button {
   width: 100%;
   height: 100%;
@@ -1231,3 +1231,40 @@ body.metro-open { padding-bottom: calc(var(--dock-h, 260px) + 16px); }
 .connect-arrowhead { fill: var(--deg-1); }
 .connect-label { font: 700 10px var(--ui); fill: var(--deg-1); text-anchor: middle; letter-spacing: 0.04em; }
 .fretboard.upright .connect-label { display: none; }
+
+/* ---------- Intervals ---------- */
+.interval-grid { list-style: none; padding: 0; margin: 4px 0 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
+@media (min-width: 960px) { .interval-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
+.interval-card {
+  width: 100%; height: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 1px;
+  padding: 8px 10px 9px; border-radius: var(--radius-s); cursor: pointer; text-align: left; font: inherit;
+  color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--c);
+}
+.interval-card:hover { border-color: var(--ink-soft); border-top-color: var(--c); }
+.interval-card.on { background: var(--c); color: var(--ci); border-color: var(--c); }
+.interval-card b { font-size: 1.3rem; line-height: 1.1; }
+.interval-card .interval-name { font-weight: 600; font-size: 0.85rem; }
+.interval-card small { font-size: 0.74rem; opacity: 0.8; }
+.interval-detail { margin: 4px 0 10px; }
+.interval-detail .h3-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.interval-detail h3 { margin: 0 6px 0 0; }
+.interval-detail h3 small { font-weight: 500; font-size: 0.9rem; color: var(--ink-soft); }
+.interval-detail h4 { margin: 14px 0 4px; }
+.interval-facts { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 10px 0 6px; font-weight: 600; font-size: 0.92rem; }
+.consonance { padding: 1px 8px; border-radius: 999px; font-size: 0.8rem; border: 1px solid var(--line); }
+.consonance.perfect { background: color-mix(in srgb, var(--deg-5) 22%, transparent); }
+.consonance.imperfect { background: color-mix(in srgb, var(--deg-3) 22%, transparent); }
+.consonance.dissonant { background: color-mix(in srgb, var(--deg-7) 22%, transparent); }
+.interval-shapes { margin: 0 0 8px; padding-left: 1.2rem; }
+.interval-shapes li { margin: 2px 0; }
+.interval-practice { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 18px; }
+@media (max-width: 600px) { .interval-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } .interval-card { padding: 6px 8px 7px; } .interval-card small { font-size: 0.68rem; } }
+
+/* Fretboard: chord chart view prints on its own. */
+@media print {
+  main:has(.chord-chart) > :not(.chord-chart) { display: none !important; }
+}
+
+/* Practice plans: two columns of plan cards on phones. */
+@media (max-width: 600px) { .plan-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.link-button { border: 0; background: none; padding: 0; font: inherit; color: var(--link, var(--ink)); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }

@@ -1,10 +1,9 @@
 /**
- * Chord chart: every movable CAGED chord shape on one static, printable page.
+ * Chord chart: every movable CAGED chord shape in one static, printable chart.
  * No key is attached; each dot is labelled by its interval, and R marks the
  * root you line up with the chord you want.
  */
 import { type CagedName, type MovableShape, CAGED_ORDER, CAGED_CHORD_IDS, chordById, movableShape, intervalLabel } from '../theory';
-import { setState } from '../state';
 import { h, s } from './dom';
 import { degreeClass } from './controls';
 
@@ -54,7 +53,8 @@ function diagram(chordId: string, shape: MovableShape, title: string): SVGElemen
   return svg;
 }
 
-export function renderShapes(root: HTMLElement): void {
+/** Every chord type in its CAGED shapes, as a printable chart (a view on the Fretboard page). */
+export function chordChart(): HTMLElement {
   const rows = CAGED_CHORD_IDS.map((id) => {
     const chord = chordById(id);
     return h(
@@ -70,14 +70,15 @@ export function renderShapes(root: HTMLElement): void {
     );
   });
 
-  root.replaceChildren(
+  return h(
+    'section',
+    { class: 'chord-chart' },
     h('div', { class: 'title-row chart-head' },
-      h('h2', {}, 'Movable chord shapes'),
+      h('h3', {}, 'Every movable chord shape'),
       h('div', { class: 'chart-actions' },
-        h('button', { type: 'button', class: 'chip', onclick: () => setState({ view: 'fretboard', fretMode: 'caged' }) }, 'Try them in a key'),
         h('button', { type: 'button', class: 'chip strong', onclick: () => window.print() }, 'Print'))),
     h('p', { class: 'lead' },
-      'Every chord type in its CAGED shapes. Slide a shape until R sits on the root you want: the E shape with R at fret 5 is A, the A shape with R at fret 3 is C. ',
+      'Every chord type in its CAGED shapes, in no particular key. Slide a shape until R sits on the root you want: the E shape with R at fret 5 is A, the A shape with R at fret 3 is C. ',
       'Bars across the top fret are barres; × means don’t play that string.'),
     h('div', { class: 'chart-grid' },
       h('div', { class: 'chart-row chart-cols', 'aria-hidden': 'true' },
@@ -85,6 +86,6 @@ export function renderShapes(root: HTMLElement): void {
         ...CAGED_ORDER.map((name) => h('span', {}, h('b', {}, `${name} shape`), h('small', {}, `root on ${STRING_NAMES[ROOT_STRING[name]]} string`)))),
       ...rows),
     h('ul', { class: 'legend degrees chart-key', 'aria-label': 'Dot colors' },
-      ...[['1', 'R root'], ['2', '2 / 9'], ['3', '3 / ♭3'], ['4', '4'], ['5', '5 / ♭5'], ['6', '6'], ['7', '7 / ♭7']].map(([d, t]) => h('li', { class: `deg-${d}` }, h('i', {}), t))),
+      ...[['1', 'R root'], ['2', '2 / 9'], ['3', '3 / ♭3'], ['4', '4'], ['5', '5 / ♭5'], ['6', '6'], ['7', '7 / ♭7']].map(([d, tx]) => h('li', { class: `deg-${d}` }, h('i', {}), tx))),
   );
 }

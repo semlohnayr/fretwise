@@ -12,6 +12,7 @@ import { playNote, playChord, playSequence, playProgression, scaleMidis, chordMi
 import { setTrack, guideTrack } from '../metronome';
 import { markPos } from './highlight';
 import { scaleTabs, type TabPosition } from './scaletab';
+import { chordChart } from './shapes';
 
 type GuideNote = { midi: number; pos: string };
 
@@ -321,13 +322,13 @@ function controls(st: State, tn: Tuning, tuningError: string | undefined, r: Res
   const modeOpts: { value: FretMode; label: string }[] = [
     { value: 'scale', label: 'Scale' },
     { value: 'chord', label: 'Chord' },
-    { value: 'caged', label: 'CAGED chords' },
     { value: 'triads', label: 'Triads' },
     { value: 'notes', label: 'Find a note' },
   ];
-  const hasShapes = st.fretMode === 'chord' ? !!CAGED_CHORDS[st.chordId] : !!r.cagedQuality;
-  const cagedOk = standard && hasShapes && (st.fretMode === 'scale' || st.fretMode === 'chord');
-  const cagedTitle = !standard ? 'CAGED is defined for standard tuning' : !hasShapes ? (st.fretMode === 'chord' ? 'No CAGED shapes for this chord type' : 'CAGED needs a major or minor sound') : undefined;
+  const chordish = isChordView(st);
+  const hasShapes = chordish ? !!CAGED_CHORDS[st.chordId] : !!r.cagedQuality;
+  const cagedOk = standard && hasShapes && (st.fretMode === 'scale' || chordish);
+  const cagedTitle = !standard ? 'CAGED is defined for standard tuning' : !hasShapes ? (chordish ? 'No CAGED shapes for this chord type' : 'CAGED needs a major or minor sound') : undefined;
   const cagedId = cagedChordId(st);
   const available = CAGED_CHORDS[cagedId] ?? {};
   const npsOk = st.fretMode === 'scale' && r.notes.length === 7;
@@ -352,17 +353,17 @@ function controls(st: State, tn: Tuning, tuningError: string | undefined, r: Res
     h(
       'div',
       { class: 'control-row' },
-      segmented('Show', st.fretMode, modeOpts, (fretMode) => setState({ fretMode })),
+      // "CAGED chords" is Chord with the CAGED pattern.
+      segmented('Show', st.fretMode === 'caged' ? 'chord' : st.fretMode, modeOpts, (fretMode) =>
+        setState(fretMode === 'chord' && st.pattern === 'caged' && CAGED_CHORD_IDS.includes(st.chordId) ? { fretMode: 'caged' } : { fretMode })),
       st.fretMode === 'scale'
         ? select('Scale', st.scaleId, SCALES.map((x) => ({ value: x.id, label: x.name, group: { mode: 'Modes', minor: 'Minor scales', pentatonic: 'Pentatonic', blues: 'Blues' }[x.family] })), (scaleId) => setState({ scaleId }))
         : null,
-      st.fretMode === 'chord'
-        ? select('Chord', st.chordId, CHORDS.map((c) => ({ value: c.id, label: `${c.name} (${noteName(st.root)}${c.symbol})` })), (chordId) => setState({ chordId }))
+      chordish
+        ? select('Chord', st.chordId, CHORDS.map((c) => ({ value: c.id, label: `${c.name} (${noteName(st.root)}${c.symbol})` })), (chordId) =>
+            setState(st.fretMode === 'caged' && !CAGED_CHORD_IDS.includes(chordId) ? { chordId, fretMode: 'chord', pattern: 'none' } : { chordId, caged: 'all' }))
         : null,
-      st.fretMode === 'caged'
-        ? select('Chord', cagedId, CHORDS.filter((c) => CAGED_CHORD_IDS.includes(c.id)).map((c) => ({ value: c.id, label: `${c.name} (${noteName(st.root)}${c.symbol})` })), (chordId) => setState({ chordId, caged: 'all' }))
-        : null,
-      st.fretMode === 'caged' && standard
+      st.fretMode === 'caged' && standard && st.chordView === 'neck'
         ? segmented('Shape', st.caged in available || st.caged === 'all' ? st.caged : 'all', (['all', ...CAGED_ORDER] as const).map((v) => ({
             value: v,
             label: v === 'all' ? 'All' : v,
@@ -376,11 +377,15 @@ function controls(st: State, tn: Tuning, tuningError: string | undefined, r: Res
       st.fretMode === 'triads'
         ? segmented('Strings', String(Math.min(st.triadSet, stringSets.length - 1)), stringSets.map((i) => ({ value: String(i), label: `${num(i)}-${num(i + 1)}-${num(i + 2)}` })), (v) => setState({ triadSet: Number(v) }))
         : null,
-      st.fretMode === 'scale' || st.fretMode === 'chord'
-        ? segmented('Pattern', pattern, patternOpts, (p) => setState({ pattern: p, voicing: null }))
+      st.fretMode === 'scale' || chordish
+        ? segmented('Pattern', pattern, patternOpts, (p) =>
+            setState(chordish ? { fretMode: p === 'caged' ? 'caged' : 'chord', pattern: p, caged: 'all', voicing: null } : { pattern: p, voicing: null }))
         : null,
       st.fretMode === 'scale'
         ? segmented('View', st.scaleView, [{ value: 'neck', label: 'Neck' }, { value: 'tab', label: 'Tab' }], (scaleView) => setState({ scaleView }))
+        : null,
+      st.fretMode === 'caged'
+        ? segmented('View', st.chordView, [{ value: 'neck', label: 'Neck' }, { value: 'chart', label: 'Chart of every shape' }], (chordView) => setState({ chordView }))
         : null,
       pattern === 'caged' && st.fretMode !== 'caged'
         ? segmented('Shape', st.caged, (['all', 'C', 'A', 'G', 'E', 'D'] as const).map((v) => ({ value: v, label: v === 'all' ? 'All' : v })), (caged) => setState({ caged }))
@@ -493,7 +498,9 @@ function neckFoot(st: State): HTMLElement {
 
 /* ---------- Render ---------- */
 
-export function renderFretboard(root: HTMLElement, st: State = getState()): void {
+export function renderFretboard(root: HTMLElement, state: State = getState()): void {
+  // Chord with the CAGED pattern is the CAGED chords view (older links and plans ask for it that way).
+  const st = state.fretMode === 'chord' && state.pattern === 'caged' && CAGED_CHORD_IDS.includes(state.chordId) ? { ...state, fretMode: 'caged' as const } : state;
   const { tuning: tn, error } = getTuning(st);
   const r = resolve(st);
   const g = geometry(tn.strings.length, st.frets);
@@ -588,6 +595,7 @@ export function renderFretboard(root: HTMLElement, st: State = getState()): void
 
   // Tab view: each position written out (it sets its own play-along).
   const tabView = st.fretMode === 'scale' && st.scaleView === 'tab';
+  const chartView = st.fretMode === 'caged' && st.chordView === 'chart';
   const tabs = tabView ? tabPositions(st, tn, r, opens, pattern, shapes, focusShapes, npsAll, nps, conn) : null;
 
   // What the play button plays depends on what is highlighted.
@@ -624,7 +632,7 @@ export function renderFretboard(root: HTMLElement, st: State = getState()): void
   root.replaceChildren(
     pageTitle('Fretboard', 'Scales, chords, triads and CAGED shapes on the neck. Tap any note to hear it.'),
     controls(st, tn, error, r),
-    ...(tabView
+    ...(chartView ? [chordChart()] : tabView
       ? [scaleTabs(tabs!.positions, tn.strings.map((x) => noteName(x)), r.title, tabs!.hint, phoneLayout())]
       : [
           phoneLayout()
@@ -632,9 +640,9 @@ export function renderFretboard(root: HTMLElement, st: State = getState()): void
             : h('div', { class: 'neck-scroll', tabindex: '0', 'aria-label': 'Fretboard, scroll horizontally' }, svg),
           neckFoot(st),
         ]),
-    info(st, r, voicings, cagedActive, shapes, nps, play, conn),
+    ...(chartView ? [] : [info(st, r, voicings, cagedActive, shapes, nps, play, conn)]),
     ...(st.fretMode === 'chord' ? [voicingLibrary(r, tn, library, chosen, opens)] : []),
-    ...(st.fretMode === 'caged' ? [cagedSection(st, r, tn, shapes, opens)] : []),
+    ...(st.fretMode === 'caged' && !chartView ? [cagedSection(st, r, tn, shapes, opens)] : []),
   );
 }
 
@@ -689,8 +697,7 @@ function cagedSection(st: State, r: Resolved, tn: Tuning, shapes: CagedShape[], 
     'section',
     { class: 'voicings caged-chords' },
     h('div', { class: 'h3-row' },
-      h('h3', {}, `The ${firsts.length} ${chordSymbol(st.root, chord)} shapes, low to high`),
-      h('button', { type: 'button', class: 'chip', onclick: () => setState({ view: 'shapes' }) }, 'Chord chart of every shape')),
+      h('h3', {}, `The ${firsts.length} ${chordSymbol(st.root, chord)} shapes, low to high`)),
     h('p', { class: 'hint' }, CAGED_TYPE_NOTES[id] ?? '', missing.length ? ` No common ${missing.join(' or ')} form.` : ''),
     h(
       'ol',

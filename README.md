@@ -11,7 +11,7 @@ An interactive guitar and music theory workbench that runs in the browser. Its v
 - Expandable explanations: why fifths, reading key signatures, relative minors, finding chords, enharmonic keys, using the circle on guitar.
 
 **Fretboard**
-- Scale, Chord, Triads and Find-a-note modes.
+- Scale, Chord, Triads and Find-a-note modes. Scales and CAGED chords each have a second view: scales as tab, CAGED chords as a chart of every shape.
 - 13 scales (all seven modes, harmonic and melodic minor, pentatonics, minor and major blues) and 19 chord types up to ninths.
 - Patterns: CAGED boxes, or seven three-notes-per-string positions for any seven-note scale (in any tuning).
 - Connector scales: the Connect pattern runs the scale across two or three neighboring CAGED positions. You play the low strings in the lower position, shift up on one string (you choose which for two positions) and finish in the next. Arrows mark the shifts; it plays with the metronome and shows in the tab view.
@@ -19,13 +19,16 @@ An interactive guitar and music theory workbench that runs in the browser. Its v
 - Voicing library: every playable root-position grip for the chosen chord and tuning, drawn as chord diagrams. Select one to light it up on the neck and hear it.
 - Labels as intervals or note names. Every dot is colored by interval function, using the same colors in every view.
 - CAGED: show all five shapes as boxes or focus on one; in Chord mode the grip itself is ringed. Available in standard tuning for anything with a major or minor triad inside it.
-- CAGED chords: the five CAGED shapes (where they are in common use) for major, minor, 7, maj7, m7, 6, m6, sus2, sus4, add9, 9, m7♭5 and dim7 in any key, as chord diagrams in neck order and on the neck. Tap a shape to hear it and see it in place; the CAGED overlay in Chord mode uses the same shapes.
+- CAGED chords (Chord mode with the CAGED pattern): the five CAGED shapes (where they are in common use) for major, minor, 7, maj7, m7, 6, m6, sus2, sus4, add9, 9, m7♭5 and dim7 in any key, as chord diagrams in neck order and on the neck. Tap a shape to hear it and see it in place.
+- Chord chart (View: Chart of every shape, in CAGED chords): every movable CAGED shape for all 13 chord types, one row per chord type and one column per shape, labelled by interval with R on the root. It prints on its own. The old `#shapes` link opens it.
 - Triads: close voicings on any three adjacent strings, connected and colored by inversion. Works in any tuning.
 - Tunings: standard, half step down, drop D, double drop D, DADGAD, open G/D/E/C, drop C, or a custom tuning with 3 to 9 strings (handy for bass, 7-strings, mandolin-style setups).
 - 12 to 24 frets. On phones the neck stands upright (nut at the top, low string on the left, like a chord diagram) so the whole neck shows without sideways scrolling.
 
-**Chord chart**
-- A static page with every movable CAGED shape for all 13 chord types (major through dim7), one row per chord type and one column per shape. Dots are labelled by interval and R marks the root, so you slide a shape until R sits on the root you want. It has a Print button and a print layout.
+**Intervals**
+- Every interval from unison to octave as a card, spelled from the key you pick (G to B♭ is a minor 3rd, G to C♯ an augmented 4th).
+- For the one you select: play it up, down or together; its size in half steps, consonance and character; a well-known tune that opens with it; its inversion; and its shapes on the neck (one string up, two strings up…, with the G-to-B adjustment), plus every place both notes sit on a 12-fret neck.
+- Short explanations: counting intervals, major/minor/perfect, consonance, how intervals build chords, compound intervals and the G-to-B rule. Links to the two interval quizzes.
 
 **Mandolin & bass**
 - Mandolin (G D A E): any scale or chord on the neck, seven-fret positions (two frets per finger) from open position up, open chord grips, and every movable chop shape for the chosen chord type. Tap a grip to hear it and see it on the neck.
@@ -78,7 +81,7 @@ An interactive guitar and music theory workbench that runs in the browser. Its v
 
 Links are shareable: the URL hash carries the view, root, scale, chord and fretboard mode (for example `#fretboard?root=A&scale=dorian&mode=scale`).
 
-The navigation is split into **Learn** (Circle, Fretboard, Modes, Capo) and **Play** (Melody, Quizzes, Practice). Each page leads with its main controls and the thing you look at; secondary settings (neck tuning and labels, playback and picking options) and longer explanations sit in panels you open when you need them.
+The navigation is split into **Learn** (Circle, Intervals, Fretboard, Modes, Mandolin & bass, Capo) and **Play** (Melody, Quizzes, Practice). Each page leads with its main controls and the thing you look at; secondary settings (neck tuning and labels, playback and picking options) and longer explanations sit in panels you open when you need them.
 
 ## Correct spelling
 
@@ -132,7 +135,8 @@ src/
     circle.ts      Circle of fifths view
     fretboard.ts   Fretboard view
     modes.ts       Modes view
-    shapes.ts      Chord chart page (movable CAGED shapes)
+    shapes.ts      Chord chart (movable CAGED shapes), shown on the Fretboard page
+    intervals.ts   Intervals page
     instruments.ts Mandolin & bass page
     capo.ts        Capo view
     practice.ts    Practice quizzes
